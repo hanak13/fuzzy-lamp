@@ -872,11 +872,18 @@ async def websocket_collab_endpoint(
                         )
                 continue
 
-            # Block mutation events if client is read-only OR guest not allowed to edit
-            if (client.readonly or not client.can_edit) and msg_type in (
+            MUTATION_MSG_TYPES = (
                 "object_added", "object_modified", "object_removed",
                 "board_bg_changed", "step_changed", "slide_changed", "board_renamed"
-            ):
+            )
+            RELAYABLE_MSG_TYPES = ("cursor",) + MUTATION_MSG_TYPES
+
+            # Reject unknown or server-authoritative message types (prevents forged init/users/permission_updated)
+            if msg_type not in RELAYABLE_MSG_TYPES:
+                continue
+
+            # Block mutation events if client is read-only OR guest not allowed to edit
+            if (client.readonly or not client.can_edit) and msg_type in MUTATION_MSG_TYPES:
                 continue
 
             # Attach user metadata to cursor movements
