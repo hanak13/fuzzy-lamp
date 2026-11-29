@@ -208,9 +208,10 @@ def delete_board(board_id: str) -> bool:
             return False
 
         cursor.execute("DELETE FROM boards WHERE id = ?;", (board_id,))
+        deleted = cursor.rowcount > 0
         cursor.execute("DELETE FROM board_versions WHERE board_id = ?;", (board_id,))
         conn.commit()
-        return cursor.rowcount > 0
+        return deleted
 
 
 def _count_objects_in_data(raw_data: str) -> int:
