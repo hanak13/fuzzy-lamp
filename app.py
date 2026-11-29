@@ -536,6 +536,7 @@ class BoardRoom:
         self.master_token: Optional[str] = None  # secret token held by room Master
         self.guests_can_edit: bool = False  # Master control: new joins are view-only by default
         self.master_viewport: Optional[dict] = None  # Teacher / Master visible screen boundary
+        self.last_empty_at: Optional[float] = None
         self.clients: Dict[str, RoomClient] = {}
 
     def get_users_list(self) -> List[dict]:
@@ -555,13 +556,26 @@ class BoardRoom:
 
 class RoomManager:
     """Coordinates multi-client board rooms, broadcasts, and saver election."""
+    EMPTY_ROOM_TTL_SECONDS = 86400  # Expire idle empty rooms after 24 hours
+
     def __init__(self):
         self.rooms: Dict[str, BoardRoom] = {}
 
     def get_or_create_room(self, board_id: str) -> BoardRoom:
+        now = time.time()
+        expired = [
+            bid for bid, r in self.rooms.items()
+            if bid != board_id and not r.clients and r.last_empty_at is not None
+            and (now - r.last_empty_at) > self.EMPTY_ROOM_TTL_SECONDS
+        ]
+        for bid in expired:
+            del self.rooms[bid]
+
         if board_id not in self.rooms:
             self.rooms[board_id] = BoardRoom(board_id)
-        return self.rooms[board_id]
+        room = self.rooms[board_id]
+        room.last_empty_at = None
+        return room
 
     def remove_client(self, board_id: str, client_id: str) -> Optional[RoomClient]:
         room = self.rooms.get(board_id)
@@ -569,8 +583,9 @@ class RoomManager:
             return None
         client = room.clients.pop(client_id, None)
         if not room.clients:
-            # Clean up empty room
-            del self.rooms[board_id]
+            # Preserve room configuration (password, master_token, guests_can_edit) across brief disconnects/reloads
+            room.master_viewport = None
+            room.last_empty_at = time.time()
         elif client and client.is_saver and room.clients:
             # Elect next eligible non-readonly client as designated saver
             new_saver = next((c for c in room.clients.values() if not c.readonly), next(iter(room.clients.values())))
