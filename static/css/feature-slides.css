@@ -202,12 +202,8 @@ body.slide-mode-active #canvas-container {
     background-color: #cbd5e1;
 }
 
-/* Slide Page Fullscreen (Theater View - Covers whole Chrome page) */
+/* Slide Page Fullscreen (Whole-screen PPTX Mode) */
 body.slide-page-fullscreen .top-bar-container,
-body.slide-page-fullscreen #left-sidebar,
-body.slide-page-fullscreen .sidebar-dock,
-body.slide-page-fullscreen #shapes-panel:not(.open-in-slide),
-body.slide-page-fullscreen .sidebar-drawer:not(.open-in-slide),
 body.slide-page-fullscreen #right-boards-sidebar,
 body.slide-page-fullscreen .right-boards-sidebar,
 body.slide-page-fullscreen #zoom-widget,
@@ -217,12 +213,20 @@ body.slide-page-fullscreen .stepbox-floating-bar {
     display: none !important;
 }
 
+body.slide-page-fullscreen #left-sidebar,
+body.slide-page-fullscreen .sidebar-dock {
+    display: flex !important;
+    z-index: 10002 !important;
+}
+
+body.slide-page-fullscreen #shapes-panel:not(.hidden),
+body.slide-page-fullscreen .sidebar-drawer:not(.hidden),
 body.slide-page-fullscreen #shapes-panel.open-in-slide,
 body.slide-page-fullscreen .sidebar-drawer.open-in-slide {
     display: flex !important;
     position: fixed !important;
     top: 75px !important;
-    left: 20px !important;
+    left: 92px !important;
     z-index: 10005 !important;
     transform: none !important;
     opacity: 1 !important;
@@ -239,7 +243,8 @@ body.slide-page-fullscreen #canvas-container {
     width: 100vw !important;
     height: 100vh !important;
     z-index: 10 !important;
-    background-color: #020617 !important; /* cinematic deep black backdrop */
+    background-color: #ffffff !important;
+    background-image: none !important;
 }
 
 body.slide-page-fullscreen .slide-frame-banner {

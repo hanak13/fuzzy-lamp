@@ -212,11 +212,11 @@
 
         const availWidth = canvas.getWidth();
         const availHeight = canvas.getHeight();
-        const margin = 40;
+        const margin = isSlidePageFullscreen ? 0 : 40;
 
         const scaleX = (availWidth - margin * 2) / slideFrameRect.width;
         const scaleY = (availHeight - margin * 2) / slideFrameRect.height;
-        const zoom = Math.min(scaleX, scaleY, 1.0);
+        const zoom = isSlidePageFullscreen ? Math.min(scaleX, scaleY) : Math.min(scaleX, scaleY, 1.0);
 
         const frameCenterX = slideFrameRect.left + slideFrameRect.width / 2;
         const frameCenterY = slideFrameRect.top + slideFrameRect.height / 2;
