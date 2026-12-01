@@ -1188,6 +1188,21 @@
                 }
             });
 
+            canvas.on('object:removed', (opt) => {
+                const removed = opt && opt.target;
+                if (!removed || removed.isArrowHead) return;
+                if (removed.arrowHead) {
+                    const ah = removed.arrowHead;
+                    removed.arrowHead = null;
+                    canvas.remove(ah);
+                }
+                if (removed.startArrowHead) {
+                    const sah = removed.startArrowHead;
+                    removed.startArrowHead = null;
+                    canvas.remove(sah);
+                }
+            });
+
             canvas.on('object:modified', (opt) => {
                 const target = opt.target;
                 if (!target) return;

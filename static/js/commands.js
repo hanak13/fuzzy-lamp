@@ -78,7 +78,7 @@
 
             const jsonObj = canvas.toJSON(EXTRA_PROPS);
             if (Array.isArray(jsonObj.objects)) {
-                jsonObj.objects = jsonObj.objects.filter(o => !o.isPreviewOverlay);
+                jsonObj.objects = jsonObj.objects.filter(o => !o.isPreviewOverlay && !o.isArrowHead);
             }
             const currentState = JSON.stringify(jsonObj);
             if (undoStack.length > 0 && undoStack[undoStack.length - 1] === currentState) {

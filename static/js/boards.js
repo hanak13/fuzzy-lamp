@@ -181,7 +181,7 @@
                 if (Array.isArray(obj.objects)) obj.objects.forEach(fix);
             };
             if (Array.isArray(payload.objects)) {
-                payload.objects = payload.objects.filter(o => o && !o.isPreviewOverlay);
+                payload.objects = payload.objects.filter(o => o && !o.isPreviewOverlay && !o.isArrowHead);
                 payload.objects.forEach(fix);
             }
             return payload;
@@ -199,12 +199,15 @@
                 }
             });
 
+            const legacyArrowHeads = [];
             canvas.forEachObject(obj => {
                 if (obj.isArrowHead) {
-                    obj.selectable = false;
-                    obj.evented = false;
+                    legacyArrowHeads.push(obj);
                 }
+            });
+            legacyArrowHeads.forEach(ah => canvas.remove(ah));
 
+            canvas.forEachObject(obj => {
                 if (obj.type === 'line' && !obj.isConnector && typeof window.attachStretchableLineControls === 'function') {
                     window.attachStretchableLineControls(obj);
                 }
@@ -217,6 +220,13 @@
                         obj.toShape = toShape;
                         fromShape.connectedLines.push(obj);
                         toShape.connectedLines.push(obj);
+                    }
+                }
+
+                if (obj.isConnector || obj.isFreeLine || obj.type === 'line') {
+                    const style = obj.arrowHeadStyle || (obj.hasArrow ? 'end' : 'none');
+                    if (style !== 'none' && typeof window.applyArrowheadStyleToLine === 'function') {
+                        window.applyArrowheadStyleToLine(obj, style);
                     }
                 }
 

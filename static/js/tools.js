@@ -486,6 +486,7 @@
             angle: angleDeg,
             selectable: false,
             evented: false,
+            excludeFromExport: true,
             isArrowHead: true
         });
     }
