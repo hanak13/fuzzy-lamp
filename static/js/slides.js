@@ -298,6 +298,13 @@
             syncSharedSlideState();
             canvas.getObjects().forEach(o => applySlideClip(o));
 
+            document.body.classList.remove('slide-mode-active');
+            if (isSlidePageFullscreen) {
+                isSlidePageFullscreen = false;
+                window.isSlidePageFullscreen = false;
+                document.body.classList.remove('slide-page-fullscreen');
+            }
+
             if (frameModeLabel) frameModeLabel.textContent = 'Canvas: Infinite';
             if (slideFrameBanner) {
                 slideFrameBanner.classList.add('hidden');
@@ -314,6 +321,7 @@
 
         currentFrameRatio = ratioKey;
         window.__currentFrameRatio = ratioKey;
+        document.body.classList.add('slide-mode-active');
 
         if (frameModeLabel) frameModeLabel.textContent = preset.shortName;
         if (slideFrameTitle) slideFrameTitle.textContent = preset.title;
@@ -358,11 +366,13 @@
         updateSlideNavigationUI();
         syncSharedSlideState();
 
+        // Turn the whole whiteboard into full-page PPTX mode
         if (shouldFit) {
-            fitSlideView();
+            toggleSlidePageFullscreen(true);
+        } else {
+            canvas.renderAll();
         }
-        canvas.renderAll();
-        if (typeof window.showToast === 'function') window.showToast(`Canvas set to ${preset.title}`);
+        if (typeof window.showToast === 'function') window.showToast(`Switched to ${preset.title} (PPTX Mode)`);
     }
 
     function toggleSlidePageFullscreen(force) {
@@ -454,7 +464,7 @@
         if (btnExitSlideMode) {
             btnExitSlideMode.addEventListener('click', () => {
                 if (currentFrameRatio !== 'infinite') {
-                    openExitSlideModal();
+                    executeExitSlideMode(true);
                 }
             });
         }
