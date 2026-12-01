@@ -255,3 +255,38 @@ body.slide-page-fullscreen .slide-frame-banner {
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
+.slide-frame-banner.minimized {
+    display: none !important;
+}
+
+.slide-banner-restore {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10002;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(8px);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.slide-banner-restore:hover {
+    background: rgba(15, 23, 42, 0.98);
+    transform: translateX(-50%) translateY(1px);
+}
+
+.slide-banner-restore.hidden {
+    display: none !important;
+}
+

@@ -308,8 +308,11 @@
             if (frameModeLabel) frameModeLabel.textContent = 'Canvas: Infinite';
             if (slideFrameBanner) {
                 slideFrameBanner.classList.add('hidden');
+                slideFrameBanner.classList.remove('minimized');
                 slideFrameBanner.style.display = 'none';
             }
+            const restoreSlideBtn = document.getElementById('btn-restore-slide-banner');
+            if (restoreSlideBtn) restoreSlideBtn.classList.add('hidden');
 
             canvas.renderAll();
             if (typeof window.showToast === 'function') window.showToast('Canvas set to Infinite');
@@ -466,6 +469,25 @@
                 if (currentFrameRatio !== 'infinite') {
                     executeExitSlideMode(true);
                 }
+            });
+        }
+
+        const btnMinimizeSlideBanner = document.getElementById('btn-minimize-slide-banner');
+        const btnRestoreSlideBanner = document.getElementById('btn-restore-slide-banner');
+        const slideBannerEl = document.getElementById('slide-frame-banner');
+        const slideRestoreLabel = document.getElementById('slide-restore-label');
+
+        if (btnMinimizeSlideBanner && btnRestoreSlideBanner && slideBannerEl) {
+            btnMinimizeSlideBanner.addEventListener('click', () => {
+                slideBannerEl.classList.add('minimized');
+                if (slideRestoreLabel) {
+                    slideRestoreLabel.textContent = `🖥️ Slide ${currentSlideIndex + 1} / ${boardSlides.length}`;
+                }
+                btnRestoreSlideBanner.classList.remove('hidden');
+            });
+            btnRestoreSlideBanner.addEventListener('click', () => {
+                slideBannerEl.classList.remove('minimized');
+                btnRestoreSlideBanner.classList.add('hidden');
             });
         }
         if (btnSlideSaveExit) btnSlideSaveExit.addEventListener('click', () => executeExitSlideMode(true));

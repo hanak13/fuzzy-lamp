@@ -1166,7 +1166,21 @@
         <button type="button" id="btn-exit-slide-mode" class="slide-banner-btn slide-banner-btn-exit" title="Exit Slide Mode">
             <span>&times; Exit Slide Mode</span>
         </button>
+        <button type="button" id="btn-minimize-slide-banner" class="slide-banner-btn" title="Minimize Slide Bar">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="18 15 12 9 6 15"/>
+            </svg>
+            <span>Hide</span>
+        </button>
     </div>
+
+    <!-- Compact Restore Pill when Slide Banner is Minimized -->
+    <button type="button" id="btn-restore-slide-banner" class="slide-banner-restore hidden" title="Show Slide Controls">
+        <span id="slide-restore-label">🖥️ Slide Controls</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"/>
+        </svg>
+    </button>
 
     <!-- Floating Movable Presenter / Drawing Dock -->
     <div id="fullscreen-presenter-bar" class="fullscreen-presenter-bar" aria-label="Movable Presenter Drawing Controls">
