@@ -205,6 +205,10 @@
                     obj.evented = false;
                 }
 
+                if (obj.type === 'line' && !obj.isConnector && typeof window.attachStretchableLineControls === 'function') {
+                    window.attachStretchableLineControls(obj);
+                }
+
                 if (obj.isConnector && obj.fromShapeUid && obj.toShapeUid) {
                     const fromShape = shapesByUid[obj.fromShapeUid];
                     const toShape = shapesByUid[obj.toShapeUid];

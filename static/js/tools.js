@@ -577,6 +577,104 @@
         }
     }
 
+    function makeLineEndpointControl(endIndex) {
+        return new fabric.Control({
+            cursorStyle: 'crosshair',
+            actionName: 'lineEndpoint',
+            positionHandler: function (dim, finalMatrix, fabricObject) {
+                const lp = fabricObject.calcLinePoints();
+                const pt = endIndex === 1
+                    ? { x: lp.x1, y: lp.y1 }
+                    : { x: lp.x2, y: lp.y2 };
+                return fabric.util.transformPoint(pt, finalMatrix);
+            },
+            actionHandler: function (eventData, transform, x, y) {
+                const target = transform.target;
+                if (!target || target.type !== 'line') return false;
+
+                const m = target.calcTransformMatrix();
+                const lp = target.calcLinePoints();
+                let w1 = fabric.util.transformPoint({ x: lp.x1, y: lp.y1 }, m);
+                let w2 = fabric.util.transformPoint({ x: lp.x2, y: lp.y2 }, m);
+
+                let newPt = { x, y };
+                const anchor = endIndex === 1 ? w2 : w1;
+                if (eventData && eventData.shiftKey) {
+                    const dx = x - anchor.x;
+                    const dy = y - anchor.y;
+                    const len = Math.hypot(dx, dy);
+                    if (len > 0) {
+                        const snapAngle = Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12);
+                        newPt = {
+                            x: anchor.x + len * Math.cos(snapAngle),
+                            y: anchor.y + len * Math.sin(snapAngle)
+                        };
+                    }
+                }
+
+                if (endIndex === 1) w1 = newPt;
+                else w2 = newPt;
+
+                target.set({
+                    x1: w1.x,
+                    y1: w1.y,
+                    x2: w2.x,
+                    y2: w2.y,
+                    scaleX: 1,
+                    scaleY: 1,
+                    angle: 0,
+                    left: target.originX === 'center' ? (w1.x + w2.x) / 2 : Math.min(w1.x, w2.x),
+                    top: target.originY === 'center' ? (w1.y + w2.y) / 2 : Math.min(w1.y, w2.y)
+                });
+                if (typeof target._setWidthHeight === 'function') {
+                    target._setWidthHeight();
+                }
+                target.setCoords();
+
+                const newM = target.calcTransformMatrix();
+                const newLp = target.calcLinePoints();
+                const actual1 = fabric.util.transformPoint({ x: newLp.x1, y: newLp.y1 }, newM);
+                target.set({
+                    left: target.left + (w1.x - actual1.x),
+                    top: target.top + (w1.y - actual1.y)
+                });
+                target.setCoords();
+
+                if (target.isFreeLine) {
+                    updateFreeLineArrows(target);
+                }
+                if (target.canvas) {
+                    target.canvas.requestRenderAll();
+                }
+                return true;
+            },
+            render: function (ctx, left, top) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(left, top, 5.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#2563eb';
+                ctx.stroke();
+                ctx.restore();
+            }
+        });
+    }
+
+    function attachStretchableLineControls(line) {
+        if (!line || line.type !== 'line' || line.isConnector) return;
+        line.set({
+            hasBorders: false,
+            padding: 6,
+            perPixelTargetFind: false
+        });
+        line.controls = {
+            p1: makeLineEndpointControl(1),
+            p2: makeLineEndpointControl(2)
+        };
+    }
+
     function createFreeformLine(p1, p2, isArrow = false) {
         const canvas = getCanvas();
         if (!canvas) return;
@@ -601,6 +699,8 @@
             arrowHeadStyle: arrowStyle,
             objectCaching: false
         });
+
+        attachStretchableLineControls(line);
 
         canvas.add(line);
         if (typeof window.applySlideClip === 'function') window.applySlideClip(line);
@@ -819,6 +919,7 @@
         createArrowHeadTriangle,
         applyArrowheadStyleToLine,
         updateFreeLineArrows,
+        attachStretchableLineControls,
         createFreeformLine,
         createAttachedConnector,
         updateConnector,
@@ -846,6 +947,7 @@
     window.createArrowHeadTriangle = createArrowHeadTriangle;
     window.applyArrowheadStyleToLine = applyArrowheadStyleToLine;
     window.updateFreeLineArrows = updateFreeLineArrows;
+    window.attachStretchableLineControls = attachStretchableLineControls;
     window.createFreeformLine = createFreeformLine;
     window.createAttachedConnector = createAttachedConnector;
     window.updateConnector = updateConnector;

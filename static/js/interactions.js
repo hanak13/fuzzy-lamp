@@ -373,8 +373,11 @@
                     }
                     if (maxDev < endDist * 0.12) {
                         const line = new fabric.Line([first.x, first.y, last.x, last.y], {
-                            stroke, strokeWidth, strokeLineCap: 'round', selectable: false, isSmartShape: true
+                            stroke, strokeWidth, strokeLineCap: 'round', selectable: false, isSmartShape: true, isFreeLine: true
                         });
+                        if (typeof window.attachStretchableLineControls === 'function') {
+                            window.attachStretchableLineControls(line);
+                        }
                         targetCanvas.remove(pathObj);
                         targetCanvas.add(line);
                         targetCanvas.requestRenderAll();

@@ -480,7 +480,10 @@
 
                         canvas.add(newObj);
 
-                        // If connector or line, reconnect arrows
+                        // If connector or line, reconnect arrows and attach stretchable endpoint handles
+                        if (newObj.type === 'line' && !newObj.isConnector && typeof window.attachStretchableLineControls === 'function') {
+                            window.attachStretchableLineControls(newObj);
+                        }
                         if (newObj.isConnector || newObj.isFreeLine) {
                             if (typeof window.applyArrowheadStyleToLine === 'function') {
                                 window.applyArrowheadStyleToLine(newObj);
