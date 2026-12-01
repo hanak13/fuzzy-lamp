@@ -690,7 +690,9 @@
                     window.connectorModeType = currentMode;
                     const pointer = canvas.getPointer(opt.e);
                     const findTarget = window.findConnectableTarget || ((t) => t);
-                    window.connectorStartObj = findTarget(opt.target || canvas.findTarget(opt.e));
+                    const rawTarget = opt.target || canvas.findTarget(opt.e);
+                    const isExistingLine = rawTarget && (rawTarget.isFreeLine || rawTarget.isConnector || rawTarget.type === 'line');
+                    window.connectorStartObj = isExistingLine ? null : findTarget(rawTarget);
 
                     if (window.connectorStartObj && typeof window.getObjectAnchors === 'function' && typeof window.getClosestAnchor === 'function') {
                         const anchors = window.getObjectAnchors(window.connectorStartObj);
@@ -1028,8 +1030,29 @@
 
                     window.connectorStartObj = null;
                     window.connectorStartPoint = null;
-                    if (typeof window.setMode === 'function') window.setMode('select');
                 }
+            }
+
+            // Touch / No-Keyboard Helper: Two-finger tap switches from drawing/writing to Select mode
+            if (canvas.upperCanvasEl) {
+                let twoFingerTapStart = 0;
+                canvas.upperCanvasEl.addEventListener('touchstart', (e) => {
+                    if (e.touches && e.touches.length === 2) {
+                        twoFingerTapStart = Date.now();
+                    } else {
+                        twoFingerTapStart = 0;
+                    }
+                }, { passive: true });
+                canvas.upperCanvasEl.addEventListener('touchend', (e) => {
+                    if (twoFingerTapStart && (Date.now() - twoFingerTapStart) < 350 && (!e.touches || e.touches.length === 0)) {
+                        twoFingerTapStart = 0;
+                        const cur = window.currentMode || (window.WhiteboardApp && window.WhiteboardApp.currentMode) || 'select';
+                        if (cur !== 'select' && !document.body.classList.contains('view-only-mode') && typeof window.setMode === 'function') {
+                            window.setMode('select');
+                            if (typeof window.showToast === 'function') window.showToast('Switched to Select');
+                        }
+                    }
+                }, { passive: true });
             }
 
             canvas.on('mouse:up', (opt) => {

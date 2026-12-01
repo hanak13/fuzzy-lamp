@@ -709,7 +709,12 @@
             applyArrowheadStyleToLine(line, arrowStyle);
         }
 
-        canvas.setActiveObject(line);
+        const activeMode = window.currentMode || (window.WhiteboardApp && window.WhiteboardApp.currentMode);
+        if (activeMode === 'select') {
+            canvas.setActiveObject(line);
+        } else {
+            canvas.discardActiveObject();
+        }
         canvas.renderAll();
         if (typeof window.saveState === 'function') window.saveState();
     }

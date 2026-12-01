@@ -726,6 +726,9 @@
             }
 
             // Global Keydown Handler
+            let shiftPressedAlone = false;
+            let lastDrawMode = null;
+
             window.addEventListener('keydown', (e) => {
                 const canvas = CommandsModule.getCanvas();
                 if (!canvas) return;
@@ -734,6 +737,14 @@
                 const isShift = e.shiftKey;
                 const key = e.key;
                 const code = e.code;
+
+                if (key === 'Shift') {
+                    if (!e.repeat && !isCtrl && !e.altKey && !CommandsModule.isUserTyping()) {
+                        shiftPressedAlone = true;
+                    }
+                } else {
+                    shiftPressedAlone = false;
+                }
 
                 // Escape handling
                 if (key === 'Escape' || code === 'Escape') {
@@ -1135,6 +1146,22 @@
             });
 
             window.addEventListener('keyup', (e) => {
+                if (e.key === 'Shift' && shiftPressedAlone) {
+                    shiftPressedAlone = false;
+                    if (!CommandsModule.isUserTyping() && !document.body.classList.contains('view-only-mode')) {
+                        const curMode = window.currentMode || (window.WhiteboardApp && window.WhiteboardApp.currentMode) || 'select';
+                        if (typeof window.setMode === 'function') {
+                            if (curMode !== 'select') {
+                                lastDrawMode = curMode;
+                                window.setMode('select');
+                                if (typeof window.showToast === 'function') window.showToast('Switched to Select (Shift)');
+                            } else if (lastDrawMode) {
+                                window.setMode(lastDrawMode);
+                                if (typeof window.showToast === 'function') window.showToast(`Switched back to ${lastDrawMode} (Shift)`);
+                            }
+                        }
+                    }
+                }
                 if (e.code === 'Space') {
                     window.isSpacePressed = false;
                     if (window.WhiteboardApp) window.WhiteboardApp.isSpacePressed = false;

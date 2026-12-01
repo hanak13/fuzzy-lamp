@@ -190,6 +190,7 @@
             width: window.innerWidth,
             height: window.innerHeight,
             selection: true,
+            selectionKey: (typeof navigator !== 'undefined' && navigator.platform && navigator.platform.toUpperCase().indexOf('MAC') >= 0) ? 'metaKey' : 'ctrlKey',
             preserveObjectStacking: true,
             stopContextMenu: true,
             fireRightClick: true
