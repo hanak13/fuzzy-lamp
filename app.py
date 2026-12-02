@@ -886,8 +886,10 @@ async def websocket_collab_endpoint(
             if (client.readonly or not client.can_edit) and msg_type in MUTATION_MSG_TYPES:
                 continue
 
-            # Attach user metadata to cursor movements
+            # Attach user metadata to cursor movements (Master only; suppress guest cursors)
             if msg_type == "cursor":
+                if client.role != "master":
+                    continue
                 data["user_id"] = client.id
                 data["name"] = client.name
                 data["color"] = client.color

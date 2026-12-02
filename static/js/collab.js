@@ -691,6 +691,8 @@
         },
 
         broadcastCursor(canvasX, canvasY) {
+            // Only the Master cursor is shared for display; guest cursors are suppressed.
+            if (!CollabModule.isMaster()) return;
             const now = Date.now();
             if (now - lastCursorSendTime < CURSOR_THROTTLE_MS) return;
             lastCursorSendTime = now;
@@ -706,6 +708,10 @@
         renderRemoteCursor(data) {
             const userId = data.user_id;
             if (!userId || (currentUser && userId === currentUser.id)) return;
+            if (data.role !== 'master') {
+                CollabModule.removeRemoteCursor(userId);
+                return;
+            }
 
             const container = document.getElementById('collab-cursors-container');
             if (!container) return;
@@ -1261,12 +1267,6 @@
                     if (typeof window.updateGrid === 'function') window.updateGrid();
                     e.preventDefault();
                 }
-
-                // Broadcast viewer pointer position as cursor to peers
-                if (canvas) {
-                    const pointer = canvas.getPointer(e);
-                    CollabModule.broadcastCursor(pointer.x, pointer.y);
-                }
             });
 
             const stopDrag = (e) => {
@@ -1439,9 +1439,9 @@
                 CollabModule.broadcastObjectRemoved(obj);
             });
 
-            // Live Cursor Tracking over canvas
+            // Live Cursor Tracking over canvas (Master only; guest cursors are not displayed)
             canvas.on('mouse:move', (opt) => {
-                if (isReadOnly || !CollabModule.canEdit()) return;
+                if (isReadOnly || !CollabModule.isMaster()) return;
                 const pointer = canvas.getPointer(opt.e);
                 CollabModule.broadcastCursor(pointer.x, pointer.y);
             });
