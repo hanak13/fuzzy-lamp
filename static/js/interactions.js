@@ -558,6 +558,9 @@
                         delete cloned.id;
                         if (cloned.shapeUid && typeof window.generateUid === 'function') cloned.shapeUid = window.generateUid();
                         cloned.connectedLines = [];
+                        if (cloned.type === 'line' && !cloned.isConnector && typeof window.attachStretchableLineControls === 'function') {
+                            window.attachStretchableLineControls(cloned);
+                        }
                         canvas.add(cloned);
                         canvas.setActiveObject(cloned);
                         canvas.requestRenderAll();
@@ -601,6 +604,9 @@
                                     obj.shapeUid = window.generateUid();
                                 }
                                 obj.connectedLines = [];
+                                if (obj.type === 'line' && !obj.isConnector && typeof window.attachStretchableLineControls === 'function') {
+                                    window.attachStretchableLineControls(obj);
+                                }
                             };
 
                             if (clonedObj.type === 'activeSelection') {
