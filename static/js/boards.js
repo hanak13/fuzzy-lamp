@@ -18,12 +18,12 @@
     let isBoardLoading = false;
     let lastSavedTime = null;
 
-    const EXTRA_PROPS = [
-        'id', 'shapeUid', 'connectedLines', 'isConnector', 'isArrowHead',
-        'isStepBox', 'stepBoxId', 'stepBoxName', 'stepBoxSteps', 'stepBoxCurrentStep', 'stepBoxOwnerId',
-        'isStickyNote', 'stickyColor', 'isSticker', 'imageName',
-        'isIcon', 'iconName', 'iconCategory', 'iconSvg'
-    ];
+    // Use the shared, complete serialization list from core.js. The previous
+    // local list omitted arrow/connector/slide flags, so saved boards lost
+    // arrowheads and shape links on reload.
+    const EXTRA_PROPS = (window.WhiteboardApp && window.WhiteboardApp.EXTRA_PROPS)
+        || window.EXTRA_PROPS
+        || [];
 
     const BoardsModule = {
         getCanvas() {
@@ -225,7 +225,7 @@
 
                 if (obj.isConnector || obj.isFreeLine || obj.type === 'line') {
                     const style = obj.arrowHeadStyle || (obj.hasArrow ? 'end' : 'none');
-                    if (style !== 'none' && typeof window.applyArrowheadStyleToLine === 'function') {
+                    if (typeof window.applyArrowheadStyleToLine === 'function') {
                         window.applyArrowheadStyleToLine(obj, style);
                     }
                 }

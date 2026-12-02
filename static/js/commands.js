@@ -16,12 +16,12 @@
     let isProcessingHistory = false;
     let historyDebounceTimer = null;
 
-    const EXTRA_PROPS = [
-        'id', 'isSmartShape', 'shapeUid', 'connectedLines', 'isConnector', 'isArrowHead',
-        'isStepBox', 'stepBoxId', 'stepBoxName', 'stepBoxSteps', 'stepBoxCurrentStep', 'stepBoxOwnerId',
-        'isStickyNote', 'stickyColor', 'isSticker', 'imageName',
-        'isIcon', 'iconName', 'iconCategory', 'iconSvg'
-    ];
+    // Use the shared, complete serialization list from core.js. A local list
+    // here previously dropped custom flags (arrows, connectors, slides, etc.)
+    // on every history snapshot, so undo/redo lost arrowheads and links.
+    const EXTRA_PROPS = (window.WhiteboardApp && window.WhiteboardApp.EXTRA_PROPS)
+        || window.EXTRA_PROPS
+        || [];
 
     const CommandsModule = {
         getCanvas() {
@@ -219,6 +219,9 @@
                 const prepareObj = (obj) => {
                     if (obj.shapeUid && typeof window.generateUid === 'function') obj.shapeUid = window.generateUid();
                     obj.connectedLines = [];
+                    if (obj.type === 'line' && !obj.isConnector && typeof window.attachStretchableLineControls === 'function') {
+                        window.attachStretchableLineControls(obj);
+                    }
                     if (currentFrameRatio !== 'infinite') {
                         if (typeof window.applySlideClip === 'function') window.applySlideClip(obj);
                     } else {
@@ -269,18 +272,21 @@
                     evented: true
                 });
 
+                const prepDup = (obj) => {
+                    if (obj.shapeUid && typeof window.generateUid === 'function') obj.shapeUid = window.generateUid();
+                    obj.connectedLines = [];
+                    if (obj.type === 'line' && !obj.isConnector && typeof window.attachStretchableLineControls === 'function') {
+                        window.attachStretchableLineControls(obj);
+                    }
+                    canvas.add(obj);
+                };
+
                 if (clonedObj.type === 'activeSelection') {
                     clonedObj.canvas = canvas;
-                    clonedObj.forEachObject((obj) => {
-                        if (obj.shapeUid && typeof window.generateUid === 'function') obj.shapeUid = window.generateUid();
-                        obj.connectedLines = [];
-                        canvas.add(obj);
-                    });
+                    clonedObj.forEachObject(prepDup);
                     clonedObj.setCoords();
                 } else {
-                    if (clonedObj.shapeUid && typeof window.generateUid === 'function') clonedObj.shapeUid = window.generateUid();
-                    clonedObj.connectedLines = [];
-                    canvas.add(clonedObj);
+                    prepDup(clonedObj);
                 }
 
                 canvas.setActiveObject(clonedObj);
