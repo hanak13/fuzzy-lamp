@@ -709,28 +709,10 @@
                     objectCaching: false
                 });
 
-                const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180 / Math.PI);
-                const arrowHead = new fabric.Triangle({
-                    left: p2.x,
-                    top: p2.y,
-                    originX: 'center',
-                    originY: 'center',
-                    pointType: 'arrow_end',
-                    angle: angle + 90,
-                    width: 12,
-                    height: 12,
-                    fill: defaultConnColor,
-                    selectable: false,
-                    evented: false,
-                    isArrowHead: true
-                });
-
-                line.arrowHead = arrowHead;
                 fromNode.connectedLines.push(line);
                 toNode.connectedLines.push(line);
 
                 canvas.add(line);
-                canvas.add(arrowHead);
             });
         }
 

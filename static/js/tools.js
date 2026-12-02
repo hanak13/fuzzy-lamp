@@ -491,91 +491,86 @@
         });
     }
 
+    // Arrows are single fabric.Line objects: the line draws its own
+    // arrowhead(s) during _render. This keeps selection, move, delete,
+    // copy/paste, duplicate, undo/redo and reload treating the arrow as one
+    // object instead of a line plus a detached triangle.
+    function drawArrowHeadOnLine(ctx, line, x1, y1, x2, y2) {
+        const size = Math.max(12, (line.strokeWidth || 2) * 5);
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const backX = x2 - Math.cos(angle) * size;
+        const backY = y2 - Math.sin(angle) * size;
+        const halfWidth = size * 0.5;
+        const perpX = -Math.sin(angle) * halfWidth;
+        const perpY = Math.cos(angle) * halfWidth;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(backX + perpX, backY + perpY);
+        ctx.lineTo(backX - perpX, backY - perpY);
+        ctx.closePath();
+        ctx.fillStyle = (typeof line.stroke === 'string' && line.stroke)
+            ? line.stroke
+            : (window.currentColor || '#1e293b');
+        ctx.fill();
+        ctx.restore();
+    }
+
+    (function setupIntegratedArrowheads() {
+        if (typeof fabric === 'undefined' || !fabric.Line) return;
+        const origLineRender = fabric.Line.prototype._render;
+        fabric.Line.prototype._render = function(ctx) {
+            if (origLineRender) origLineRender.call(this, ctx);
+            if (!this.isConnector && !this.isFreeLine && !this.arrowHeadStyle) return;
+            const style = this.arrowHeadStyle || (this.hasArrow ? 'end' : 'none');
+            if (!style || style === 'none') return;
+            const lp = this.calcLinePoints ? this.calcLinePoints() : { x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2 };
+            if (style === 'end' || style === 'both') {
+                drawArrowHeadOnLine(ctx, this, lp.x1, lp.y1, lp.x2, lp.y2);
+            }
+            if (style === 'start' || style === 'both') {
+                drawArrowHeadOnLine(ctx, this, lp.x2, lp.y2, lp.x1, lp.y1);
+            }
+        };
+    })();
+
     function applyArrowheadStyleToLine(line, style) {
         const canvas = getCanvas();
-        if (!line || !canvas) return;
+        if (!line) return;
+
+        if (style === undefined || style === null) {
+            style = line.arrowHeadStyle || (line.hasArrow ? 'end' : 'none');
+        }
+
         line.arrowHeadStyle = style;
         line.hasArrow = (style !== 'none');
+        if (style !== 'none') {
+            line.objectCaching = false;
+        }
 
+        // Remove any legacy standalone arrowhead triangles from older sessions.
         if (line.arrowHead) {
-            canvas.remove(line.arrowHead);
+            if (canvas) {
+                try { canvas.remove(line.arrowHead); } catch (e) {}
+            }
             line.arrowHead = null;
         }
         if (line.startArrowHead) {
-            canvas.remove(line.startArrowHead);
+            if (canvas) {
+                try { canvas.remove(line.startArrowHead); } catch (e) {}
+            }
             line.startArrowHead = null;
         }
 
-        if (style === 'none') return;
-
-        let p1, p2;
-        if (line.fromShape && line.toShape) {
-            const pair = getBestAnchorPair(line.fromShape, line.toShape);
-            p1 = pair.p1 || pair.from;
-            p2 = pair.p2 || pair.to;
-        } else {
-            const matrix = line.calcTransformMatrix ? line.calcTransformMatrix() : [1, 0, 0, 1, 0, 0];
-            if (typeof line.calcLinePoints === 'function') {
-                const lp = line.calcLinePoints();
-                p1 = fabric.util.transformPoint({ x: lp.x1, y: lp.y1 }, matrix);
-                p2 = fabric.util.transformPoint({ x: lp.x2, y: lp.y2 }, matrix);
-            } else {
-                p1 = { x: line.x1, y: line.y1 };
-                p2 = { x: line.x2, y: line.y2 };
-            }
-        }
-
-        const color = line.stroke || window.currentColor || '#1e293b';
-        const strokeWidth = line.strokeWidth || 2;
-
-        if (style === 'end' || style === 'both') {
-            const angle = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI) + 90;
-            const arrowHead = createArrowHeadTriangle(p2, angle, color, strokeWidth);
-            line.arrowHead = arrowHead;
-            arrowHead.connectorLine = line;
-            canvas.add(arrowHead);
-        }
-
-        if (style === 'start' || style === 'both') {
-            const angle = (Math.atan2(p1.y - p2.y, p1.x - p2.x) * 180 / Math.PI) + 90;
-            const startArrowHead = createArrowHeadTriangle(p1, angle, color, strokeWidth);
-            line.startArrowHead = startArrowHead;
-            startArrowHead.connectorLine = line;
-            canvas.add(startArrowHead);
-        }
+        line.dirty = true;
+        if (canvas) canvas.requestRenderAll();
     }
 
     function updateFreeLineArrows(line) {
-        if (!line || !line.canvas) return;
-        const matrix = line.calcTransformMatrix ? line.calcTransformMatrix() : [1, 0, 0, 1, 0, 0];
-        let p1, p2;
-        if (typeof line.calcLinePoints === 'function') {
-            const lp = line.calcLinePoints();
-            p1 = fabric.util.transformPoint({ x: lp.x1, y: lp.y1 }, matrix);
-            p2 = fabric.util.transformPoint({ x: lp.x2, y: lp.y2 }, matrix);
-        } else {
-            p1 = { x: line.x1, y: line.y1 };
-            p2 = { x: line.x2, y: line.y2 };
-        }
-
-        if (line.arrowHead) {
-            const angle = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI) + 90;
-            line.arrowHead.set({
-                left: p2.x,
-                top: p2.y,
-                angle: angle
-            });
-            line.arrowHead.setCoords();
-        }
-        if (line.startArrowHead) {
-            const angle = (Math.atan2(p1.y - p2.y, p1.x - p2.x) * 180 / Math.PI) + 90;
-            line.startArrowHead.set({
-                left: p1.x,
-                top: p1.y,
-                angle: angle
-            });
-            line.startArrowHead.setCoords();
-        }
+        if (!line) return;
+        line.dirty = true;
+        if (line.canvas) line.canvas.requestRenderAll();
     }
 
     function makeLineEndpointControl(endIndex) {
