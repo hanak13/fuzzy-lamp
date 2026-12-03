@@ -63,6 +63,7 @@ class BoardCreate(BaseModel):
     name: Optional[str] = "New Board"
     bg_color: Optional[str] = "#f8fafc"
     data: Optional[str] = None
+    ensure_unique: Optional[bool] = False
 
 
 class BoardUpdate(BaseModel):
@@ -79,6 +80,13 @@ class BoardVersionCreate(BaseModel):
     label: Optional[str] = ""
     data: Optional[str] = None
     bg_color: Optional[str] = None
+
+
+class BoardCommentCreate(BaseModel):
+    content: str
+    author: Optional[str] = "Viewer"
+    author_color: Optional[str] = "#3b82f6"
+    author_role: Optional[str] = "guest"
 
 
 class SlideExportItem(BaseModel):
@@ -183,11 +191,15 @@ async def api_create_board(payload: BoardCreate):
     """
     Create a new board in SQLite.
     """
-    board = db.create_board(
-        name=payload.name or "New Board",
-        bg_color=payload.bg_color or "#f8fafc",
-        data=payload.data
-    )
+    try:
+        board = db.create_board(
+            name=payload.name or "New Board",
+            bg_color=payload.bg_color or "#f8fafc",
+            data=payload.data,
+            ensure_unique=bool(payload.ensure_unique)
+        )
+    except db.DuplicateBoardNameError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     return JSONResponse(board, status_code=201)
 
 
@@ -197,12 +209,17 @@ async def api_update_board(board_id: str, payload: BoardUpdate):
     Save board Fabric.js JSON, background color, and metadata to SQLite.
     """
     now = int(time.time())
-    success = db.update_board(
-        board_id=board_id,
-        data=payload.data,
-        bg_color=payload.bg_color,
-        name=payload.name
-    )
+    try:
+        success = db.update_board(
+            board_id=board_id,
+            data=payload.data,
+            bg_color=payload.bg_color,
+            name=payload.name
+        )
+    except db.DuplicateBoardNameError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if not success:
         raise HTTPException(status_code=404, detail="Board not found")
     return JSONResponse({"success": True, "id": board_id, "updated_at": now})
@@ -213,10 +230,16 @@ async def api_rename_board(board_id: str, payload: BoardRename):
     """
     Rename a board in SQLite.
     """
-    success = db.rename_board(board_id=board_id, new_name=payload.name)
+    clean_name = (payload.name or "").strip()
+    try:
+        success = db.rename_board(board_id=board_id, new_name=clean_name)
+    except db.DuplicateBoardNameError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if not success:
         raise HTTPException(status_code=404, detail="Board not found")
-    return JSONResponse({"success": True, "id": board_id, "name": payload.name})
+    return JSONResponse({"success": True, "id": board_id, "name": clean_name})
 
 
 @app.delete("/api/boards/{board_id}")
@@ -280,6 +303,56 @@ async def api_restore_board_version(board_id: str, version_id: int):
     )
     updated = db.get_board(board_id)
     return JSONResponse({"success": True, "board": updated})
+
+
+@app.get("/api/boards/{board_id}/comments")
+async def api_list_board_comments(board_id: str):
+    """List comments for a board (oldest first)."""
+    board = db.get_board(board_id)
+    if not board:
+        raise HTTPException(status_code=404, detail="Board not found")
+    return JSONResponse({"comments": db.list_board_comments(board_id)})
+
+
+@app.post("/api/boards/{board_id}/comments")
+async def api_create_board_comment(board_id: str, payload: BoardCommentCreate):
+    """Add a comment to a board and broadcast it to connected room peers."""
+    board = db.get_board(board_id)
+    if not board:
+        raise HTTPException(status_code=404, detail="Board not found")
+    try:
+        comment = db.create_board_comment(
+            board_id=board_id,
+            author=payload.author or "Viewer",
+            content=payload.content,
+            author_color=payload.author_color or "#3b82f6",
+            author_role=payload.author_role or "guest"
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    await room_manager.broadcast(
+        board_id=board_id,
+        message={"type": "comment_added", "comment": comment}
+    )
+    return JSONResponse({"comment": comment}, status_code=201)
+
+
+@app.delete("/api/boards/{board_id}/comments/{comment_id}")
+async def api_delete_board_comment(board_id: str, comment_id: int):
+    """Delete a comment from a board and broadcast removal to room peers."""
+    board = db.get_board(board_id)
+    if not board:
+        raise HTTPException(status_code=404, detail="Board not found")
+    deleted = db.delete_board_comment(board_id, comment_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Comment not found")
+
+    await room_manager.broadcast(
+        board_id=board_id,
+        message={"type": "comment_deleted", "comment_id": comment_id}
+    )
+    return JSONResponse({"success": True, "id": comment_id})
 
 
 # -----------------------------------------------------------------------------

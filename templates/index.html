@@ -481,6 +481,15 @@
                 <span>History</span>
             </button>
 
+            <!-- Comments Section Toggle Button (Visible in both Edit and View-Only modes) -->
+            <button type="button" id="btn-toggle-comments" class="top-bar-action-btn btn-comments-toggle" title="Toggle Comments Section">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span>Comments</span>
+                <span id="comments-top-badge" class="comments-top-badge hidden">0</span>
+            </button>
+
             <!-- Share Button (LAN Collaboration & QR Code) -->
             <button type="button" id="btn-share-board" class="top-bar-action-btn btn-share" title="Share board with LAN collaborators">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1369,6 +1378,62 @@
         <canvas id="minimap-canvas" width="220" height="150"></canvas>
     </div>
 
+    <!-- Expanded View Comments Section -->
+    <section id="comments-panel" class="comments-panel hidden" aria-label="Board Comments">
+        <div class="comments-panel-header">
+            <div class="comments-panel-title">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span>Comments</span>
+                <span id="comments-count-pill" class="comments-count-pill">0</span>
+            </div>
+            <div class="comments-header-actions">
+                <button type="button" id="btn-minimize-comments" class="comments-icon-btn" title="Minimize comments to bottom-right">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <div id="comments-list" class="comments-list">
+            <div class="comments-empty-state">
+                <div class="comments-empty-icon">💬</div>
+                <div>No comments yet.<br>Add feedback or notes for this view.</div>
+            </div>
+        </div>
+        <form id="comments-form" class="comments-composer">
+            <div class="comments-author-row">
+                <span>As:</span>
+                <input type="text" id="comment-author-input" class="comments-author-input" placeholder="Your name (e.g. Viewer)" maxlength="60" autocomplete="name">
+            </div>
+            <div class="comments-input-row">
+                <textarea id="comment-input" class="comments-textarea" rows="2" placeholder="Write a comment... (Enter to send)" maxlength="1000"></textarea>
+                <button type="submit" id="btn-send-comment" class="comments-send-btn" title="Post comment">Send</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Minimized Comments Dock (Appears at Bottom-Right of Screen) -->
+    <aside id="comments-minimized-dock" class="comments-minimized-dock is-empty" aria-label="Minimized Comments">
+        <div id="comments-min-list" class="comments-min-list"></div>
+        <div id="comments-min-bar" class="comments-min-bar" title="Expand Comments Section">
+            <div class="comments-min-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span>Comments</span>
+                <span id="comments-min-count" class="comments-count-pill">0</span>
+            </div>
+            <button type="button" id="btn-expand-comments" class="comments-min-expand-btn" title="Expand Comments">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="18 15 12 9 6 15"/>
+                </svg>
+                <span>Expand</span>
+            </button>
+        </div>
+    </aside>
+
     <!-- Keyboard Shortcuts Modal Dialog -->
     <div id="shortcuts-modal" class="modal-overlay hidden" aria-hidden="true">
         <div class="modal-card">
@@ -1856,5 +1921,6 @@
     <script src="/static/js/export.js?v={{ asset_version or '20261121_10' }}"></script>
     <script src="/static/js/extras.js?v={{ asset_version or '20261121_10' }}"></script>
     <script src="/static/js/collab.js?v={{ asset_version or '20261121_10' }}"></script>
+    <script src="/static/js/comments.js?v={{ asset_version or '20261121_10' }}"></script>
 </body>
 </html>

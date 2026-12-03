@@ -532,6 +532,9 @@
                 e.stopPropagation();
                 fsPresenterBar.classList.add('minimized-dock');
                 btnRestoreBottomDock.classList.remove('hidden');
+                if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                    window.WhiteboardApp.comments.updateDockPosition();
+                }
                 if (typeof window.showToast === 'function') window.showToast('Drawing dock minimized');
             });
 
@@ -539,6 +542,9 @@
                 e.stopPropagation();
                 fsPresenterBar.classList.remove('minimized-dock');
                 btnRestoreBottomDock.classList.add('hidden');
+                if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                    window.WhiteboardApp.comments.updateDockPosition();
+                }
             });
         }
     }

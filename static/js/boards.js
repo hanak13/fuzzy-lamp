@@ -611,6 +611,9 @@
                     if (window.WhiteboardApp && window.WhiteboardApp.collab && typeof window.WhiteboardApp.collab.switchBoard === 'function') {
                         window.WhiteboardApp.collab.switchBoard(targetBoardId);
                     }
+                    if (window.WhiteboardApp && window.WhiteboardApp.comments && typeof window.WhiteboardApp.comments.loadComments === 'function') {
+                        window.WhiteboardApp.comments.loadComments(targetBoardId);
+                    }
                 });
             } catch (err) {
                 console.error('Error switching board from server:', err);
@@ -626,16 +629,47 @@
             BoardsModule.renderBoardsList(boardsSearchEl ? boardsSearchEl.value : '');
         },
 
+        isBoardNameTaken(name, excludeBoardId = null) {
+            const target = (name || '').trim().toLowerCase();
+            if (!target) return false;
+            return boards.some(b =>
+                b.id !== excludeBoardId &&
+                ((b.name || '').trim().toLowerCase() === target)
+            );
+        },
+
+        getNextDefaultBoardName() {
+            let num = boards.length + 1;
+            while (BoardsModule.isBoardNameTaken(`Board ${num}`)) {
+                num += 1;
+            }
+            return `Board ${num}`;
+        },
+
         async addNewBoard() {
             if (isBoardDirty) {
                 await BoardsModule.saveActiveBoardToServer(true);
             }
 
             const canvas = BoardsModule.getCanvas();
-            const newNum = boards.length + 1;
-            const boardName = prompt('Enter a name for the new board:', `Board ${newNum}`);
-            if (boardName === null) return;
-            const finalName = boardName.trim() || `Board ${newNum}`;
+            const defaultName = BoardsModule.getNextDefaultBoardName();
+            let candidate = defaultName;
+            let finalName = null;
+
+            while (true) {
+                const boardName = prompt('Enter a name for the new board:', candidate);
+                if (boardName === null) return;
+                const trimmed = boardName.trim() || defaultName;
+                if (BoardsModule.isBoardNameTaken(trimmed)) {
+                    if (typeof window.showToast === 'function') {
+                        window.showToast(`A board named "${trimmed}" already exists`);
+                    }
+                    candidate = trimmed;
+                    continue;
+                }
+                finalName = trimmed;
+                break;
+            }
 
             try {
                 const res = await fetch('/api/boards', {
@@ -648,7 +682,10 @@
                     })
                 });
 
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({}));
+                    throw new Error(errBody.detail || `HTTP ${res.status}`);
+                }
                 const newBoard = await res.json();
                 newBoard.bgColor = newBoard.bg_color || '#f8fafc';
 
@@ -673,10 +710,12 @@
 
                 BoardsModule.expandBoardsSidebar();
                 BoardsModule.renderBoardsList();
-                if (typeof window.showToast === 'function') window.showToast(`Created "${finalName}"`);
+                if (typeof window.showToast === 'function') window.showToast(`Created "${newBoard.name}"`);
             } catch (err) {
                 console.error('Error creating board:', err);
-                if (typeof window.showToast === 'function') window.showToast('Failed to create board on server');
+                if (typeof window.showToast === 'function') {
+                    window.showToast(err.message || 'Failed to create board on server');
+                }
             }
         },
 
@@ -734,19 +773,33 @@
                 finished = true;
                 const val = input.value.trim();
                 if (val && val !== originalName) {
-                    board.name = val;
-                    try {
-                        await fetch(`/api/boards/${boardId}/rename`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ name: val })
-                        });
-                        if (typeof window.showToast === 'function') window.showToast(`Renamed to "${board.name}"`);
-                        if (window.WhiteboardApp && window.WhiteboardApp.collab && typeof window.WhiteboardApp.collab.broadcastBoardRenamed === 'function') {
-                            window.WhiteboardApp.collab.broadcastBoardRenamed(val);
+                    if (BoardsModule.isBoardNameTaken(val, boardId)) {
+                        if (typeof window.showToast === 'function') {
+                            window.showToast(`A board named "${val}" already exists`);
                         }
-                    } catch (err) {
-                        console.error('Failed to rename board on server:', err);
+                    } else {
+                        try {
+                            const res = await fetch(`/api/boards/${boardId}/rename`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ name: val })
+                            });
+                            if (!res.ok) {
+                                const errBody = await res.json().catch(() => ({}));
+                                throw new Error(errBody.detail || `HTTP ${res.status}`);
+                            }
+                            const result = await res.json();
+                            board.name = result.name || val;
+                            if (typeof window.showToast === 'function') window.showToast(`Renamed to "${board.name}"`);
+                            if (window.WhiteboardApp && window.WhiteboardApp.collab && typeof window.WhiteboardApp.collab.broadcastBoardRenamed === 'function') {
+                                window.WhiteboardApp.collab.broadcastBoardRenamed(board.name);
+                            }
+                        } catch (err) {
+                            console.error('Failed to rename board on server:', err);
+                            if (typeof window.showToast === 'function') {
+                                window.showToast(err.message || 'Failed to rename board on server');
+                            }
+                        }
                     }
                 }
                 const boardsSearchEl = document.getElementById('boards-search');
@@ -813,21 +866,25 @@
                         body: JSON.stringify({
                             name: boardName,
                             bg_color: importedBg,
-                            data: JSON.stringify(parsedData)
+                            data: JSON.stringify(parsedData),
+                            ensure_unique: true
                         })
                     });
 
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    if (!res.ok) {
+                        const errBody = await res.json().catch(() => ({}));
+                        throw new Error(errBody.detail || `HTTP ${res.status}`);
+                    }
                     const newBoard = await res.json();
                     newBoard.bgColor = importedBg;
                     boards.push(newBoard);
 
                     await BoardsModule.switchBoard(newBoard.id);
                     BoardsModule.expandBoardsSidebar();
-                    if (typeof window.showToast === 'function') window.showToast(`Board "${boardName}" imported successfully!`);
+                    if (typeof window.showToast === 'function') window.showToast(`Board "${newBoard.name}" imported successfully!`);
                 } catch (err) {
                     console.error('Import board error:', err);
-                    if (typeof window.showToast === 'function') window.showToast('Error saving imported board to database');
+                    if (typeof window.showToast === 'function') window.showToast(err.message || 'Error saving imported board to database');
                 }
             };
 

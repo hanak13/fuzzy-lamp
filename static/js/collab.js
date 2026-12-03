@@ -282,6 +282,10 @@
                     }
 
                     CollabModule.updatePresenceUI();
+                    if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                        window.WhiteboardApp.comments.syncAuthorInputFromUser();
+                        window.WhiteboardApp.comments.updateDockPosition();
+                    }
                     break;
 
                 case 'master_viewport':
@@ -299,6 +303,10 @@
                 case 'users':
                     onlineUsers = msg.users || [];
                     CollabModule.updatePresenceUI();
+                    if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                        window.WhiteboardApp.comments.syncAuthorInputFromUser();
+                        window.WhiteboardApp.comments.updateDockPosition();
+                    }
                     break;
 
                 case 'join':
@@ -314,6 +322,9 @@
                             }
                         }
                         CollabModule.updatePresenceUI();
+                        if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                            window.WhiteboardApp.comments.syncAuthorInputFromUser();
+                        }
                     }
                     break;
 
@@ -331,6 +342,9 @@
                             window.showToast(`${leavingUser.name} left the board`);
                         }
                         CollabModule.updatePresenceUI();
+                        if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                            window.WhiteboardApp.comments.syncAuthorInputFromUser();
+                        }
                     }
                     break;
 
@@ -351,6 +365,9 @@
                             }
                         }
                         CollabModule.updatePresenceUI();
+                        if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                            window.WhiteboardApp.comments.syncAuthorInputFromUser();
+                        }
                     }
                     break;
 
@@ -371,6 +388,10 @@
                         }
                     }
                     CollabModule.updatePresenceUI();
+                    if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                        window.WhiteboardApp.comments.syncAuthorInputFromUser();
+                        window.WhiteboardApp.comments.updateDockPosition();
+                    }
                     break;
 
                 case 'permission_updated':
@@ -389,6 +410,9 @@
                             }
                         }
                         CollabModule.updatePresenceUI();
+                        if (window.WhiteboardApp && window.WhiteboardApp.comments) {
+                            window.WhiteboardApp.comments.syncAuthorInputFromUser();
+                        }
                     }
                     break;
 
@@ -432,6 +456,18 @@
 
                 case 'board_renamed':
                     CollabModule.applyRemoteBoardRenamed(msg.name);
+                    break;
+
+                case 'comment_added':
+                    if (window.WhiteboardApp && window.WhiteboardApp.comments && typeof window.WhiteboardApp.comments.handleRemoteCommentAdded === 'function') {
+                        window.WhiteboardApp.comments.handleRemoteCommentAdded(msg.comment);
+                    }
+                    break;
+
+                case 'comment_deleted':
+                    if (window.WhiteboardApp && window.WhiteboardApp.comments && typeof window.WhiteboardApp.comments.handleRemoteCommentDeleted === 'function') {
+                        window.WhiteboardApp.comments.handleRemoteCommentDeleted(msg.comment_id);
+                    }
                     break;
 
                 case 'error':
@@ -880,6 +916,9 @@
                     floatingIndicator.classList.add('hidden');
                     floatingIndicator.style.display = 'none';
                 }
+            }
+            if (window.WhiteboardApp && window.WhiteboardApp.comments && typeof window.WhiteboardApp.comments.updateDockPosition === 'function') {
+                window.WhiteboardApp.comments.updateDockPosition();
             }
         },
 
