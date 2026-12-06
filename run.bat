@@ -1,4 +1,5 @@
 @echo off
+setlocal EnableExtensions
 title Whiteboard Web App
 cd /d "%~dp0"
 
@@ -7,44 +8,18 @@ echo               Whiteboard Web App
 echo ===================================================
 echo.
 
-:: -----------------------------------------------------------------------------
-:: 0. Find a Python interpreter whose sqlite3 DLL is allowed by Windows
-::    (MSYS2 and uv-managed standalone Pythons may have _sqlite3.pyd blocked
-::    by Windows Application Control; official signed Python works cleanly.)
-:: -----------------------------------------------------------------------------
-set "PYTHON_EXE="
-call :try_python "python"
-if not defined PYTHON_EXE (
-    for /f "delims=" %%I in ('py -3 -c "import sys, sqlite3; print(sys.executable)" 2^>nul') do (
-        if not defined PYTHON_EXE call :try_python "%%I"
-    )
-)
-if not defined PYTHON_EXE (
-    for %%P in (
-        "C:\Python314\python.exe"
-        "C:\Python313\python.exe"
-        "C:\Python312\python.exe"
-        "C:\Python311\python.exe"
-    ) do (
-        if not defined PYTHON_EXE if exist %%P call :try_python %%P
-    )
-)
-if not defined PYTHON_EXE (
-    for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%ProgramFiles%\Python3*") do (
-        if not defined PYTHON_EXE if exist "%%~D\python.exe" call :try_python "%%~D\python.exe"
-    )
-)
-
-:: -----------------------------------------------------------------------------
-:: 1. Check if application is ALREADY running on port 8000
-::    If running, stop it immediately.
-:: -----------------------------------------------------------------------------
-powershell -NoProfile -Command "$c = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue; if ($c) { exit 0 } else { exit 1 }" >nul 2>&1
+REM ---------------------------------------------------------------------------
+REM 1. Check if application is ALREADY running on port 8000.
+REM    If running, stop it immediately.
+REM ---------------------------------------------------------------------------
+netstat -ano 2>nul | findstr /R /C:":8000 .*LISTENING" >nul 2>&1
 if %ERRORLEVEL% equ 0 (
     echo [STATUS] Whiteboard is currently RUNNING on http://127.0.0.1:8000.
     echo [ACTION] Stopping Whiteboard application...
     echo.
-    powershell -NoProfile -Command "$c = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue; if ($c) { $c.OwningProcess | Select-Object -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue } }" >nul 2>&1
+    for /f "tokens=5" %%P in ('netstat -ano 2^>nul ^| findstr /R /C:":8000 .*LISTENING"') do (
+        taskkill /F /T /PID %%P >nul 2>&1
+    )
     echo ---------------------------------------------------
     echo  Whiteboard application has been STOPPED.
     echo ---------------------------------------------------
@@ -54,16 +29,54 @@ if %ERRORLEVEL% equ 0 (
     exit /b 0
 )
 
-:: -----------------------------------------------------------------------------
-:: 2. Application is NOT running -> Start it
-:: -----------------------------------------------------------------------------
+REM ---------------------------------------------------------------------------
+REM 2. Locate a Python interpreter whose sqlite3 DLL is allowed by Windows
+REM    (Check official signed Python installs first; MSYS2 / uv standalone
+REM    builds may have _sqlite3.pyd blocked by Windows Application Control.)
+REM ---------------------------------------------------------------------------
+set "PYTHON_EXE="
+for %%P in (
+    "C:\Python314\python.exe"
+    "C:\Python313\python.exe"
+    "C:\Python312\python.exe"
+    "C:\Python311\python.exe"
+) do (
+    if not defined PYTHON_EXE if exist %%P call :try_python %%P
+)
+if not defined PYTHON_EXE (
+    for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%ProgramFiles%\Python3*") do (
+        if not defined PYTHON_EXE if exist "%%~D\python.exe" call :try_python "%%~D\python.exe"
+    )
+)
+if not defined PYTHON_EXE (
+    for /f "delims=" %%I in ('py -3 -c "import sys, sqlite3; print(sys.executable)" 2^>nul') do (
+        if not defined PYTHON_EXE call :try_python "%%I"
+    )
+)
+if not defined PYTHON_EXE (
+    call :try_python "python"
+)
+
+REM ---------------------------------------------------------------------------
+REM 3. Start Whiteboard server
+REM ---------------------------------------------------------------------------
 echo [STATUS] Whiteboard is NOT running.
 echo [ACTION] Starting Whiteboard server...
 echo.
 
-:: Check if uv is installed
 where uv >nul 2>&1
 if %ERRORLEVEL% equ 0 (
+    if defined PYTHON_EXE (
+        echo [1/2] Launching Whiteboard server with uv using "%PYTHON_EXE%"...
+        echo ---------------------------------------------------
+        echo  Server running at: http://127.0.0.1:8000
+        echo  Run this batch file again to STOP the server.
+        echo ---------------------------------------------------
+        echo.
+        start "" http://127.0.0.1:8000
+        uv run --python "%PYTHON_EXE%" --with-requirements requirements.txt python -m uvicorn app:app --host 0.0.0.0 --port 8000
+        goto :done
+    )
     echo [1/2] Launching Whiteboard server with uv...
     echo ---------------------------------------------------
     echo  Server running at: http://127.0.0.1:8000
@@ -71,15 +84,10 @@ if %ERRORLEVEL% equ 0 (
     echo ---------------------------------------------------
     echo.
     start "" http://127.0.0.1:8000
-    if defined PYTHON_EXE (
-        uv run --python "%PYTHON_EXE%" --with-requirements requirements.txt python -m uvicorn app:app --host 0.0.0.0 --port 8000
-    ) else (
-        uv run --with-requirements requirements.txt python -m uvicorn app:app --host 0.0.0.0 --port 8000
-    )
+    uv run --with-requirements requirements.txt python -m uvicorn app:app --host 0.0.0.0 --port 8000
     goto :done
 )
 
-:: Fallback to direct Python if uv is not installed
 if not defined PYTHON_EXE (
     echo [ERROR] No working Python with sqlite3 support was found!
     echo Please install Python 3.11+ from https://www.python.org/
