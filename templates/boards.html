@@ -312,6 +312,35 @@
             color: #94a3b8;
             font-size: 13px;
         }
+
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 300;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .toast {
+            background: #1e293b;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 9px 18px;
+            border-radius: 30px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .toast.fade-out {
+            opacity: 0;
+            transform: translateY(12px);
+        }
     </style>
 </head>
 <body class="boards-page-container">
@@ -408,7 +437,7 @@
             const query = (searchInput ? searchInput.value.trim().toLowerCase() : '');
             const countLabel = document.getElementById('boards-count-label');
 
-            const filtered = allBoards.filter(b => b.name.toLowerCase().includes(query));
+            const filtered = allBoards.filter(b => (b.name || '').toLowerCase().includes(query));
             if (countLabel) {
                 countLabel.textContent = `${allBoards.length} board${allBoards.length === 1 ? '' : 's'}`;
             }
@@ -445,13 +474,13 @@
                 const timeText = formatTimeAgo(board.updated_at);
 
                 card.innerHTML = `
-                    <div class="board-card-preview" style="background-color: ${bg};">
-                        <span class="board-card-badge">${objText}</span>
+                    <div class="board-card-preview">
+                        <span class="board-card-badge"></span>
                     </div>
                     <div class="board-card-body">
                         <div class="board-card-info">
-                            <div class="board-card-name">${board.name}</div>
-                            <div class="board-card-meta">${timeText}</div>
+                            <div class="board-card-name"></div>
+                            <div class="board-card-meta"></div>
                         </div>
                         <div class="board-icon-btn-group">
                             <button type="button" class="board-icon-btn btn-rename" title="Rename board">
@@ -469,6 +498,10 @@
                         </div>
                     </div>
                 `;
+                card.querySelector('.board-card-preview').style.backgroundColor = bg;
+                card.querySelector('.board-card-badge').textContent = objText;
+                card.querySelector('.board-card-name').textContent = board.name || 'Untitled Board';
+                card.querySelector('.board-card-meta').textContent = timeText;
 
                 card.addEventListener('click', () => {
                     window.location.href = `/board/${board.id}`;
@@ -490,10 +523,40 @@
             });
         }
 
+        function isBoardNameTaken(name, excludeId = null) {
+            const target = (name || '').trim().toLowerCase();
+            if (!target) return false;
+            return allBoards.some(b =>
+                b.id !== excludeId &&
+                ((b.name || '').trim().toLowerCase() === target)
+            );
+        }
+
+        function getNextDefaultBoardName() {
+            let num = allBoards.length + 1;
+            while (isBoardNameTaken(`Board ${num}`)) {
+                num += 1;
+            }
+            return `Board ${num}`;
+        }
+
         async function handleCreateBoard() {
-            const name = prompt('Enter a name for the new whiteboard:', `Board ${allBoards.length + 1}`);
-            if (name === null) return;
-            const finalName = name.trim() || `Board ${allBoards.length + 1}`;
+            const defaultName = getNextDefaultBoardName();
+            let candidate = defaultName;
+            let finalName = null;
+
+            while (true) {
+                const name = prompt('Enter a name for the new whiteboard:', candidate);
+                if (name === null) return;
+                const trimmed = name.trim() || defaultName;
+                if (isBoardNameTaken(trimmed)) {
+                    showToast(`A board named "${trimmed}" already exists`);
+                    candidate = trimmed;
+                    continue;
+                }
+                finalName = trimmed;
+                break;
+            }
 
             try {
                 const res = await fetch('/api/boards', {
@@ -507,7 +570,8 @@
                     showToast(`Created "${newBoard.name}"`);
                     window.location.href = `/board/${newBoard.id}`;
                 } else {
-                    showToast('Failed to create board');
+                    const errBody = await res.json().catch(() => ({}));
+                    showToast(errBody.detail || 'Failed to create board');
                 }
             } catch (err) {
                 console.error(err);
@@ -516,10 +580,22 @@
         }
 
         async function handleRenameBoard(board) {
-            const newName = prompt(`Enter new name for "${board.name}":`, board.name);
-            if (newName === null) return;
-            const finalName = newName.trim();
-            if (!finalName || finalName === board.name) return;
+            let candidate = board.name;
+            let finalName = null;
+
+            while (true) {
+                const newName = prompt(`Enter new name for "${board.name}":`, candidate);
+                if (newName === null) return;
+                const trimmed = newName.trim();
+                if (!trimmed || trimmed === board.name) return;
+                if (isBoardNameTaken(trimmed, board.id)) {
+                    showToast(`A board named "${trimmed}" already exists`);
+                    candidate = trimmed;
+                    continue;
+                }
+                finalName = trimmed;
+                break;
+            }
 
             try {
                 const res = await fetch(`/api/boards/${board.id}/rename`, {
@@ -532,7 +608,8 @@
                     showToast(`Renamed to "${finalName}"`);
                     fetchBoards();
                 } else {
-                    showToast('Failed to rename board');
+                    const errBody = await res.json().catch(() => ({}));
+                    showToast(errBody.detail || 'Failed to rename board');
                 }
             } catch (err) {
                 console.error(err);
@@ -600,16 +677,20 @@
                             body: JSON.stringify({
                                 name: boardName,
                                 bg_color: importedBg,
-                                data: JSON.stringify(parsedData)
+                                data: JSON.stringify(parsedData),
+                                ensure_unique: true
                             })
                         });
-                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        if (!res.ok) {
+                            const errBody = await res.json().catch(() => ({}));
+                            throw new Error(errBody.detail || ('HTTP ' + res.status));
+                        }
                         const created = await res.json();
-                        showToast(`Imported "${boardName}"`);
+                        showToast(`Imported "${created.name}"`);
                         window.location.href = `/board/${created.id}`;
                     } catch (err) {
                         console.error(err);
-                        showToast('Error importing board');
+                        showToast(err.message || 'Error importing board');
                     }
                 };
                 reader.readAsText(file);

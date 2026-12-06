@@ -556,7 +556,7 @@
             isApplyingRemoteChange = true;
             try {
                 // Copy transformed properties
-                targetObj.set({
+                const propsToApply = {
                     left: objData.left,
                     top: objData.top,
                     width: objData.width,
@@ -572,8 +572,20 @@
                     text: objData.text,
                     fontSize: objData.fontSize,
                     fontFamily: objData.fontFamily,
+                    fontWeight: objData.fontWeight,
+                    fontStyle: objData.fontStyle,
+                    underline: objData.underline,
+                    linethrough: objData.linethrough,
                     textAlign: objData.textAlign
-                });
+                };
+                if (objData.x1 !== undefined) propsToApply.x1 = objData.x1;
+                if (objData.y1 !== undefined) propsToApply.y1 = objData.y1;
+                if (objData.x2 !== undefined) propsToApply.x2 = objData.x2;
+                if (objData.y2 !== undefined) propsToApply.y2 = objData.y2;
+                if (objData.arrowHeadStyle !== undefined) propsToApply.arrowHeadStyle = objData.arrowHeadStyle;
+                if (objData.hasArrow !== undefined) propsToApply.hasArrow = objData.hasArrow;
+
+                targetObj.set(propsToApply);
 
                 if (objData.stepBoxCurrentStep !== undefined) {
                     targetObj.stepBoxCurrentStep = objData.stepBoxCurrentStep;

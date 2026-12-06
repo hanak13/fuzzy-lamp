@@ -704,9 +704,17 @@
                     canvas.renderAll();
                 }
 
-                if (typeof window.saveState === 'function') window.saveState();
+                if (typeof window.resetHistoryWithState === 'function') window.resetHistoryWithState();
                 isBoardDirty = false;
                 BoardsModule.updateAutosaveIndicator('saved');
+                if (typeof window.updateObjectsCountBadges === 'function') window.updateObjectsCountBadges();
+                if (typeof window.renderObjectsList === 'function') window.renderObjectsList();
+                if (window.WhiteboardApp && window.WhiteboardApp.collab && typeof window.WhiteboardApp.collab.switchBoard === 'function') {
+                    window.WhiteboardApp.collab.switchBoard(newBoard.id);
+                }
+                if (window.WhiteboardApp && window.WhiteboardApp.comments && typeof window.WhiteboardApp.comments.loadComments === 'function') {
+                    window.WhiteboardApp.comments.loadComments(newBoard.id);
+                }
 
                 BoardsModule.expandBoardsSidebar();
                 BoardsModule.renderBoardsList();
@@ -903,7 +911,7 @@
 
             const query = filterText.trim().toLowerCase();
             const filtered = query
-                ? boards.filter(b => b.name.toLowerCase().includes(query))
+                ? boards.filter(b => (b.name || '').toLowerCase().includes(query))
                 : boards;
 
             if (filtered.length === 0) {
